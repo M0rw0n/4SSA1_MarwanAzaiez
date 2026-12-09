@@ -1,6 +1,7 @@
 /*
  * Pipeline CI/CD — Projet DevOps (ESPRIT 4SSA1)
  * Auteur : Marwan Azaiez
+ * Contenu : Backend (Spring Boot) + Frontend (Angular) + Docker Build + Docker Push
  */
 
 pipeline {
@@ -14,7 +15,7 @@ pipeline {
 
     stages {
         // ------------------------------------------------------------
-        // 1. Récupération du code source depuis le dépôt Git
+        // 1. Récupération du code source
         // ------------------------------------------------------------
         stage('Checkout Git') {
             steps {
@@ -24,35 +25,20 @@ pipeline {
         }
 
         // ------------------------------------------------------------
-        // 2. Nettoyage du projet  (mvn clean)
+        // 2. BACKEND : Nettoyage, Compilation, Tests, Package
         // ------------------------------------------------------------
-        stage('Nettoyage') {
+        stage('Backend - Build & Test') {
             steps {
                 dir('backend') {
                     sh 'chmod +x mvnw'
+                    echo '--- Nettoyage ---'
                     sh './mvnw -B -ntp clean'
-                }
-            }
-        }
-
-        // ------------------------------------------------------------
-        // 3. Compilation du projet  (mvn compile)
-        // ------------------------------------------------------------
-        stage('Compilation') {
-            steps {
-                dir('backend') {
+                    echo '--- Compilation ---'
                     sh './mvnw -B -ntp compile'
-                }
-            }
-        }
-
-        // ------------------------------------------------------------
-        // 4. Exécution des tests unitaires  (mvn test)
-        // ------------------------------------------------------------
-        stage('Tests unitaires') {
-            steps {
-                dir('backend') {
+                    echo '--- Tests Unitaires ---'
                     sh './mvnw -B -ntp test'
+                    echo '--- Génération du JAR ---'
+                    sh './mvnw -B -ntp package -DskipTests'
                 }
             }
             post {
@@ -63,28 +49,40 @@ pipeline {
         }
 
         // ------------------------------------------------------------
-        // 5. Génération du fichier JAR  (mvn package)
+        // 3. DOCKER : Construction des images (Backend & Frontend)
         // ------------------------------------------------------------
-        stage('Package JAR') {
-            steps {
-                dir('backend') {
-                    sh './mvnw -B -ntp package -DskipTests'
+        stage('Docker Build') {
+            parallel {
+                stage('Build Backend Image') {
+                    steps {
+                        dir('backend') {
+                            sh 'docker build -t marwanazaiez/4ssa1-backend:latest .'
+                        }
+                    }
                 }
-            }
-            post {
-                success {
-                    sh 'ls -lh backend/target/*.jar'
+                stage('Build Frontend Image') {
+                    steps {
+                        dir('frontend') {
+                            sh 'docker build -t marwanazaiez/4ssa1-frontend:latest .'
+                        }
+                    }
                 }
             }
         }
 
         // ------------------------------------------------------------
-        // 6. Construction de l'image Docker (CD)
+        // 4. DOCKER : Envoi des images sur Docker Hub (CD)
         // ------------------------------------------------------------
-        stage('Build Docker Image') {
+        stage('Docker Push') {
             steps {
-                dir('backend') {
-                    sh 'docker build -t backend-app:latest .'
+                withCredentials([usernamePassword(credentialsId: 'docker-hub', passwordVariable: 'DOCKER_PASS', usernameVariable: 'DOCKER_USER')]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    
+                    echo '--- Push Backend ---'
+                    sh 'docker push marwanazaiez/4ssa1-backend:latest'
+                    
+                    echo '--- Push Frontend ---'
+                    sh 'docker push marwanazaiez/4ssa1-frontend:latest'
                 }
             }
         }
@@ -96,7 +94,7 @@ pipeline {
     post {
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true, allowEmptyArchive: false
-            echo '✅ Pipeline CI/CD réussi : JAR généré et image Docker construite.'
+            echo '✅ Pipeline CI/CD complet réussi : JAR, images construites et poussées sur Docker Hub.'
         }
         failure {
             echo '❌ Pipeline en échec : consulter les logs de l’étape concernée.'
