@@ -1,12 +1,6 @@
 pipeline {
     agent any
 
-    // --- LE BLOC MANQUANT EST ICI ---
-    tools {
-        sonarQubeScanner 'SonarQubeScanner'
-    }
-    // --------------------------------
-
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
