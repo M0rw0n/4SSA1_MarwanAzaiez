@@ -38,9 +38,18 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        sh './mvnw -B -ntp sonar:sonar -Dsonar.projectKey=4ssa1-backend -Dsonar.projectName=4ssa1-backend'
+                        // Utilisation de 'verify' pour générer le rapport JaCoCo
+                        sh './mvnw -B -ntp clean verify sonar:sonar -Dsonar.projectKey=4ssa1-backend -Dsonar.projectName=4ssa1-backend'
                     }
                 }
+            }
+        }
+
+        // --- NOUVELLE ÉTAPE QUALITY GATE ---
+        stage('Quality Gate') {
+            steps {
+                // Attend le résultat de SonarQube et fait échouer le build si la couverture est < 80%
+                waitForQualityGate abortPipeline: true
             }
         }
 
