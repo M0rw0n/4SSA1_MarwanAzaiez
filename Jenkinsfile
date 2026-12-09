@@ -1,6 +1,12 @@
 pipeline {
     agent any
 
+    // --- LE BLOC MANQUANT EST ICI ---
+    tools {
+        sonarQubeScanner 'SonarQubeScanner'
+    }
+    // --------------------------------
+
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
@@ -34,7 +40,6 @@ pipeline {
             }
         }
 
-        // --- ANALYSE SONARQUBE ---
         stage('SonarQube Analysis') {
             steps {
                 dir('backend') {
