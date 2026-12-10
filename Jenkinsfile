@@ -38,17 +38,14 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        // Utilisation de 'verify' pour générer le rapport JaCoCo
-                        sh './mvnw -B -ntp clean verify sonar:sonar -Dsonar.projectKey=4ssa1-backend -Dsonar.projectName=4ssa1-backend'
+                        sh './mvnw -B -ntp clean verify sonar:sonar -Dsonar.projectKey=4ssa1-backend -Dsonar.projectName=4ssa1-backend -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml'
                     }
                 }
             }
         }
 
-        // --- NOUVELLE ÉTAPE QUALITY GATE ---
         stage('Quality Gate') {
             steps {
-                // Attend le résultat de SonarQube et fait échouer le build si la couverture est < 80%
                 waitForQualityGate abortPipeline: true
             }
         }
@@ -94,12 +91,27 @@ pipeline {
                 }
             }
         }
+
+        // --- NOUVELLE ÉTAPE DE DÉPLOIEMENT ---
+        stage('Deploy') {
+            steps {
+                echo '--- Arrêt des anciens conteneurs ---'
+                // Le "|| true" permet de ne pas faire échouer le build si aucun conteneur n'est en cours
+                sh 'docker compose down || true'
+                
+                echo '--- Démarrage de la nouvelle stack ---'
+                sh 'docker compose up -d'
+                
+                echo '--- Vérification ---'
+                sh 'docker ps'
+            }
+        }
     }
 
     post {
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true, allowEmptyArchive: false
-            echo '✅ Pipeline CI/CD complet réussi.'
+            echo '✅ Pipeline CI/CD complet réussi : Déployé avec succès.'
         }
         failure {
             echo '❌ Pipeline en échec.'
